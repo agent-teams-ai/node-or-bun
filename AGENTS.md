@@ -24,7 +24,8 @@ not replaced by guessed requirements.
   precedence, and explicit limitations of direct-child ownership.
 - Share conformance cases between adapters; do not duplicate tests at every layer.
 - Use short conventional branches and Conventional Commits.
-- Ordinary commits use author and committer `iliya <iliyazelenkog@gmail.com>`.
+- Use the actual contributor's configured author and committer identity and
+  preserve existing contributor attribution. Follow the [central authorship policy](https://github.com/agent-teams-ai/.github/blob/main/GOVERNANCE.md#contributor-identity-and-agent-environments).
 - Implementation changes require independent technical review and relevant CI
   before merge. The initial branch is a non-code admission baseline only.
 - Supported releases are published by the reviewed GitHub-hosted OIDC workflow.
