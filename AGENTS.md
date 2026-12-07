@@ -13,6 +13,17 @@ Apply Clean Architecture, SOLID, and DRY proportionally. Keep one lifecycle owne
 explicit Node/Bun adapter entrypoints, and runtime-neutral public contracts.
 Do not add a service registry, general command DSL, supervisor, or desktop API.
 
+For organization consumers, follow the canonical
+[node-or-bun process execution rule](https://github.com/agent-teams-ai/.github/blob/main/docs/development-tools.md#node-or-bun-process-execution).
+This repository is the upstream owner of the portable bounded process mechanism.
+When a consumer identifies a concrete reusable gap, prefer the smallest
+compatible change here over another generic consumer runner, if assigned.
+Require a real consumer need, shared Node/Bun conformance and real-process
+regression evidence, and installed-artifact qualification. Keep a single
+lifecycle owner; PTY, interactive sessions, streaming supervision, process-tree
+containment and product/Host policy remain outside the current contract.
+Do not add a general compatibility layer or speculative APIs.
+
 Implementation follows the reviewed Process Runtime and Foundation Bun migration
 plan supplied in the worker's task contract. That contract also supplies the full
 Q instructions and applicable owner rules. Missing contract input must be reported,
