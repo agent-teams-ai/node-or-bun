@@ -2,6 +2,24 @@
 
 Runtime-agnostic process execution.
 
+## When to use
+
+Use this mechanism for finite external commands that need bounded output,
+timeout, cancellation and cleanup semantics on an explicitly selected Node.js
+or Bun runtime. Select the adapter at the consumer's existing entrypoint or
+composition boundary; use the existing qualified runner if it already delegates
+to this library. Ordinary compatible platform APIs need no extra wrapper.
+For reusable gaps within the bounded process contract, improve the shared owner
+with conformance evidence rather than copying its internals into consumers.
+Keep interactive and specialized Host lifecycle responsibilities with their
+actual owners.
+
+For Agent Teams repositories, the
+[organization process execution rule](https://github.com/agent-teams-ai/.github/blob/main/docs/development-tools.md#node-or-bun-process-execution)
+describes reuse, exceptions and incremental adoption. External consumers can use
+this library independently; no organization policy, tooling or credentials are
+required.
+
 ## Quickstart
 
 There is NO autodetect: choose the runtime adapter explicitly.
