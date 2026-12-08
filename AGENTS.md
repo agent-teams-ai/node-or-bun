@@ -1,5 +1,7 @@
 # Agent instructions
 
+**Live-update-first:** before applicable module design, implementation or review, read the [organization rule and maintained executable examples](https://github.com/agent-teams-ai/.github/blob/main/docs/engineering-quality-standard.md#live-update-first-start-here). Check the current example sources and qualification status before copying them; use LMU only for qualified target profiles and keep any temporary fallback explicit in the owning plan/ADR.
+
 Use the [documentation map](docs/README.md) to select the relevant contract, decision, migration or evidence.
 
 This repository owns a production-importable process mechanism. It must not
