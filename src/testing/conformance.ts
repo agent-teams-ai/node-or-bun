@@ -456,8 +456,112 @@ const runArbitrationCases = async (): Promise<void> => {
   }
 };
 
+const runTotalCaptureCases = async (options: ConformanceOptions): Promise<void> => {
+  const captureRequest = (stdout: number, stderr: number, total?: number): Request =>
+    request(options, "capture-bytes", {
+      args: [options.fixturePath, "capture-bytes", String(stdout), String(stderr)],
+      ...(total === undefined ? {} : { maxCaptureBytesTotal: total }),
+    });
+  const executor = createProcessExecutor(options.adapterFactory("normal"));
+
+  // The old guarantee is independent per-stream capacity, not a hidden total cap.
+  const defaults = await executor.run(captureRequest(4_194_304, 4_194_304));
+  assert(defaults.stdout.length === 4_194_304, "default stdout capacity changed");
+  assert(defaults.stderr.length === 4_194_304, "default stderr capacity changed");
+  for (const [stdout, stderr, total] of [
+    [0, 1, 1],
+    [49_152, 16_384, 65_536],
+    [2_097_152, 2_097_152, 4_194_304],
+  ] as const) {
+    const exact = await executor.run(captureRequest(stdout, stderr, total));
+    assert(
+      exact.stdout.length === stdout && exact.stderr.length === stderr,
+      "exact total limit truncated output",
+    );
+    assert(exact.exitCode === 0, "exact total limit rejected a successful child");
+  }
+
+  let cleanupCompleted = 0;
+  const originalAdapter = options.adapterFactory("normal");
+  const observed = createProcessExecutor({
+    launch: async (launch) => {
+      const running = await originalAdapter.launch(launch);
+      return {
+        ...running,
+        cleanup: async (cause) => {
+          await running.cleanup(cause);
+          cleanupCompleted += 1;
+        },
+      };
+    },
+  });
+  const overflow = await expectError("output-limit", () =>
+    observed.run(captureRequest(49_152, 16_385, 65_536)),
+  );
+  assert(cleanupCompleted === 1, "total overflow settled before original cleanup");
+  assert(overflow.facts.initiatingCause === "capture", "total overflow lost its cause");
+  assert(overflow.facts.outputBounded, "total overflow lost the bounded-output fact");
+  assert(overflow.facts.observedExit !== null, "total overflow lost original exit observation");
+  assert(
+    overflow.output !== null &&
+      overflow.output.stdout.length + overflow.output.stderr.length === 65_536,
+    "mixed overflow did not retain exactly one combined bounded prefix",
+  );
+  const failedCleanup = await expectError("cleanup", () =>
+    run(options, "cleanup-failure", captureRequest(49_152, 16_385, 65_536)),
+  );
+  assert(failedCleanup.incompleteCustody, "total overflow hid failed cleanup");
+  assert(
+    failedCleanup.facts.initiatingCause === "capture",
+    "cleanup lost initiating total overflow",
+  );
+
+  let invalidLaunches = 0;
+  const invalid = createProcessExecutor({
+    launch: (launch) => {
+      invalidLaunches += 1;
+      return originalAdapter.launch(launch);
+    },
+  });
+  for (const total of [0, -1, 0.5, Number.NaN, Number.POSITIVE_INFINITY, 4_194_305]) {
+    await expectError("invalid-input", () => invalid.run(captureRequest(0, 0, total)));
+  }
+  assert(invalidLaunches === 0, "invalid total budget reached adapter launch");
+
+  let totalReads = 0;
+  let mutableTotal = 65_536;
+  const snapshotted = createProcessExecutor({
+    launch: (launch) => {
+      assert(totalReads === 1, "total budget was not read once before launch");
+      return originalAdapter.launch(launch);
+    },
+  });
+  const snapshotRun = snapshotted.run({
+    ...captureRequest(49_152, 16_385),
+    get maxCaptureBytesTotal() {
+      totalReads += 1;
+      return mutableTotal;
+    },
+  });
+  mutableTotal = 4_194_304;
+  await expectError("output-limit", () => snapshotRun);
+  assert(totalReads === 1, "caller mutation caused a second total-budget read");
+
+  const independent = await Promise.all([
+    executor.run(captureRequest(49_152, 16_384, 65_536)),
+    executor.run(captureRequest(16_384, 49_152, 65_536)),
+  ]);
+  for (const result of independent) {
+    assert(
+      result.stdout.length + result.stderr.length === 65_536,
+      "concurrent runs shared their total budget",
+    );
+  }
+};
+
 export const runProcessRuntimeConformance = async (options: ConformanceOptions): Promise<void> => {
   await runArbitrationCases();
+  await runTotalCaptureCases(options);
 
   const exact = await run(options, "normal", {
     ...request(options, "echo", { args: [options.fixturePath, "echo", "one", "two"] }),

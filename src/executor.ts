@@ -69,12 +69,20 @@ const wait = async <T>(promise: Promise<T>, timeoutMs: number): Promise<WaitResu
   }
 };
 
-const captureError = (value: unknown, streamName: "stdout" | "stderr"): ProcessRuntimeError => {
+const captureError = (
+  value: unknown,
+  streamName: "stdout" | "stderr",
+  hasTotalLimit: boolean,
+): ProcessRuntimeError => {
   const code =
     isProcessRuntimeError(value) && value.code === "output-limit" ? "output-limit" : "stream";
   return new ProcessRuntimeError(
     code,
-    code === "output-limit" ? "captured output exceeded 4 MiB" : `${streamName} capture failed`,
+    code === "output-limit"
+      ? hasTotalLimit
+        ? "captured output exceeded its total byte limit"
+        : "captured output exceeded 4 MiB"
+      : `${streamName} capture failed`,
     { cause: value },
   );
 };
@@ -223,14 +231,26 @@ export const createProcessExecutor = (adapter: ProcessAdapter): ProcessExecutor 
         });
       }
 
-      const stdoutRead = drainCapture(running.stdout, (cause) => {
-        beginFailure(captureError(cause, "stdout"), "capture");
-      });
-      const stderrRead = drainCapture(running.stderr, (cause) => {
-        beginFailure(captureError(cause, "stderr"), "capture");
-      });
+      const totalBudget =
+        snapshot.maxCaptureBytesTotal === undefined
+          ? undefined
+          : { remaining: snapshot.maxCaptureBytesTotal };
+      const stdoutRead = drainCapture(
+        running.stdout,
+        (cause) => {
+          beginFailure(captureError(cause, "stdout", totalBudget !== undefined), "capture");
+        },
+        totalBudget,
+      );
+      const stderrRead = drainCapture(
+        running.stderr,
+        (cause) => {
+          beginFailure(captureError(cause, "stderr", totalBudget !== undefined), "capture");
+        },
+        totalBudget,
+      );
       outputBounded = true;
-      // Invariant assertion: the 4 MiB capture limits are in force for this
+      // Invariant assertion: per-stream and requested total limits are in force for this
       // run; the fact does not report whether truncation occurred (review-v2
       // R11 disposition, documented invariant).
       // Contract: drainCapture reports failures through beginFailure and its

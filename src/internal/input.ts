@@ -1,5 +1,5 @@
 import type { Launch, Request } from "../contract.js";
-import { PROCESS_TIMEOUT_MAX_MS } from "../contract.js";
+import { PROCESS_CAPTURE_LIMIT_BYTES, PROCESS_TIMEOUT_MAX_MS } from "../contract.js";
 import { processError } from "../errors.js";
 
 export type RequestSnapshot = {
@@ -7,6 +7,7 @@ export type RequestSnapshot = {
   readonly signal: AbortSignal | undefined;
   readonly timeoutMs: number | undefined;
   readonly strictUtf8: boolean;
+  readonly maxCaptureBytesTotal: number | undefined;
 };
 
 const hasNul = (value: string): boolean => value.includes("\u0000");
@@ -68,6 +69,15 @@ export const snapshotRequest = (request: Request): RequestSnapshot => {
   if (request.strictUtf8 !== undefined && typeof request.strictUtf8 !== "boolean") {
     throw processError("invalid-input", "strictUtf8 must be a boolean");
   }
+  const maxCaptureBytesTotal = request.maxCaptureBytesTotal;
+  if (
+    maxCaptureBytesTotal !== undefined &&
+    (!Number.isInteger(maxCaptureBytesTotal) ||
+      maxCaptureBytesTotal < 1 ||
+      maxCaptureBytesTotal > PROCESS_CAPTURE_LIMIT_BYTES)
+  ) {
+    throw processError("invalid-input", "maxCaptureBytesTotal must be an integer in 1..4194304");
+  }
   return Object.freeze({
     launch: Object.freeze({
       command,
@@ -78,5 +88,6 @@ export const snapshotRequest = (request: Request): RequestSnapshot => {
     signal: request.signal,
     timeoutMs,
     strictUtf8: request.strictUtf8 ?? false,
+    maxCaptureBytesTotal,
   });
 };

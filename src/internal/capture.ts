@@ -35,6 +35,7 @@ export const decodeCapture = (
 export const drainCapture = async (
   stream: AsyncIterable<Uint8Array>,
   onProblem: (error: unknown) => void,
+  totalBudget?: { remaining: number },
 ): Promise<CaptureRead> => {
   const chunks: Uint8Array[] = [];
   let length = 0;
@@ -44,7 +45,10 @@ export const drainCapture = async (
       if (!(value instanceof Uint8Array)) {
         throw processError("stream", "capture stream yielded a non-byte chunk");
       }
-      const remaining = PROCESS_CAPTURE_LIMIT_BYTES - length;
+      const remaining = Math.min(
+        PROCESS_CAPTURE_LIMIT_BYTES - length,
+        totalBudget?.remaining ?? PROCESS_CAPTURE_LIMIT_BYTES,
+      );
       const acceptedLength = Math.min(value.byteLength, remaining);
       // Validate the backing store even when no bytes will be retained.
       const accepted = new Uint8Array(value.buffer, value.byteOffset, acceptedLength);
@@ -52,12 +56,23 @@ export const drainCapture = async (
         continue;
       }
       if (acceptedLength > 0) {
+        // Both drains reserve from this run's budget synchronously, before copying.
+        if (totalBudget !== undefined) {
+          totalBudget.remaining -= acceptedLength;
+        }
         chunks.push(new Uint8Array(accepted));
         length += acceptedLength;
       }
       if (value.byteLength > remaining) {
         overflow = true;
-        onProblem(processError("output-limit", "captured output exceeded 4 MiB"));
+        onProblem(
+          processError(
+            "output-limit",
+            totalBudget === undefined
+              ? "captured output exceeded 4 MiB"
+              : "captured output exceeded its total byte limit",
+          ),
+        );
       }
     }
   } catch (cause) {

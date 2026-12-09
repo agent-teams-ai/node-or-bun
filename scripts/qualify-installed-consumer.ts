@@ -54,6 +54,32 @@ const npmArguments = (args: readonly string[]): [string, string[]] => {
   return ["npm", [...args]];
 };
 
+const totalCaptureConsumer = `async function checkTotalCapture(executor: ProcessExecutor, command: string): Promise<void> {
+  const request = (stderr: number) => ({
+    command,
+    args: ["-e", "process.stdout.write('a'.repeat(49152));process.stderr.write('b'.repeat(Number(process.argv[1])));", String(stderr)],
+    cwd: process.cwd(),
+    environment: { CONSUMER: "1" },
+    maxCaptureBytesTotal: 65536,
+  });
+  const exact = await executor.run(request(16384));
+  if (exact.stdout.length !== 49152 || exact.stderr.length !== 16384 || exact.exitCode !== 0) {
+    throw new Error("installed consumer exact combined capture failed");
+  }
+  try {
+    await executor.run(request(16385));
+  } catch (error) {
+    if (!isProcessRuntimeError(error) || error.code !== "output-limit" ||
+        error.output === null || error.output.stdout.length + error.output.stderr.length !== 65536 ||
+        error.facts.initiatingCause !== "capture" || !error.facts.outputBounded || error.incompleteCustody) {
+      throw error;
+    }
+    return;
+  }
+  throw new Error("installed consumer allowed combined capture overflow");
+}
+`;
+
 const qualify = async (runtime: Runtime): Promise<void> => {
   const directory = await mkdtemp(join(resolve("sandbox"), `TEST-installed-${runtime}-`));
   try {
@@ -64,11 +90,13 @@ const qualify = async (runtime: Runtime): Promise<void> => {
     );
     const consumerSource =
       runtime === "node"
-        ? `import { createProcessExecutor } from "node-or-bun";
+        ? `import { createProcessExecutor, isProcessRuntimeError, type ProcessExecutor } from "node-or-bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
 import { runProcessRuntimeConformance } from "node-or-bun/testing";
+${totalCaptureConsumer}
 if (typeof runProcessRuntimeConformance !== "function") {throw new Error("testing subpath is unavailable");}
-const result = await createProcessExecutor(createNodeProcessAdapter()).run({
+const executor = createProcessExecutor(createNodeProcessAdapter());
+const result = await executor.run({
   command: process.execPath,
   args: ["-e", "process.stdout.write('installed-node-ok')"],
   cwd: process.cwd(),
@@ -77,13 +105,17 @@ const result = await createProcessExecutor(createNodeProcessAdapter()).run({
 if (result.stdout !== "installed-node-ok" || result.exitCode !== 0) {
   throw new Error("installed Node consumer execution failed");
 }
+await checkTotalCapture(executor, process.execPath);
 `
-        : `import { createProcessExecutor } from "node-or-bun";
+        : `import { createProcessExecutor, isProcessRuntimeError, type ProcessExecutor } from "node-or-bun";
 import { createBunProcessAdapter } from "node-or-bun/bun";
 import { createNodeProcessAdapter } from "node-or-bun/node";
 import { runProcessRuntimeConformance } from "node-or-bun/testing";
+${totalCaptureConsumer}
 if (typeof runProcessRuntimeConformance !== "function") {throw new Error("testing subpath is unavailable");}
-const native = await createProcessExecutor(createBunProcessAdapter()).run({
+const nativeExecutor = createProcessExecutor(createBunProcessAdapter());
+const nodeExecutor = createProcessExecutor(createNodeProcessAdapter());
+const native = await nativeExecutor.run({
   command: process.execPath,
   args: ["-e", "process.stdout.write('installed-bun-ok')"],
   cwd: process.cwd(),
@@ -92,7 +124,7 @@ const native = await createProcessExecutor(createBunProcessAdapter()).run({
 if (native.stdout !== "installed-bun-ok" || native.exitCode !== 0) {
   throw new Error("installed native Bun consumer execution failed");
 }
-const nodeInsideBun = await createProcessExecutor(createNodeProcessAdapter()).run({
+const nodeInsideBun = await nodeExecutor.run({
   command: process.env.NODE_EXECUTABLE ?? "node",
   args: ["-e", "process.stdout.write('installed-node-under-bun-ok')"],
   cwd: process.cwd(),
@@ -101,6 +133,8 @@ const nodeInsideBun = await createProcessExecutor(createNodeProcessAdapter()).ru
 if (nodeInsideBun.stdout !== "installed-node-under-bun-ok" || nodeInsideBun.exitCode !== 0) {
   throw new Error("installed /node transport inside Bun failed");
 }
+await checkTotalCapture(nativeExecutor, process.execPath);
+await checkTotalCapture(nodeExecutor, process.env.NODE_EXECUTABLE ?? "node");
 `;
     await writeFile(join(directory, "consumer.ts"), consumerSource, "utf8");
     await writeFile(

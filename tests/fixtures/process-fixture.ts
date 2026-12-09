@@ -50,6 +50,12 @@ const main = async (): Promise<void> => {
     case "limit":
       await write(process.stdout, new Uint8Array(4 * 1024 * 1024));
       return;
+    case "capture-bytes":
+      await Promise.all([
+        write(process.stdout, new Uint8Array(Number(value)).fill(0x61)),
+        write(process.stderr, new Uint8Array(Number(process.argv[4])).fill(0x62)),
+      ]);
+      return;
     case "late-overflow":
       await new Promise((resolve) => {
         setTimeout(resolve, 75);
