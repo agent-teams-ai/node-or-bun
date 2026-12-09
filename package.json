@@ -1,6 +1,6 @@
 {
   "name": "node-or-bun",
-  "version": "0.2.6",
+  "version": "0.3.0",
   "description": "Runtime-agnostic process execution",
   "license": "MIT",
   "repository": {
