@@ -32,6 +32,8 @@ native close and up to 1,000 ms reader settlement; decode; fixed arbitration.
 Requests are snapshotted at entry. An omitted environment inherits an adapter
 snapshot; a supplied map is exact. NUL bytes, an empty executable/cwd, malformed
 strings, and a deadline outside integer 1..2,147,483,647 reject before launch.
+The optional `maxCaptureBytesTotal` is read once in that snapshot and must be an
+integer in 1..4,194,304. Invalid values reject before adapter launch.
 
 The adapter owns spawn, terminal observation, native readers,
 `closeCapture()`, and the capture-close deadline. Shared code owns capture
@@ -43,6 +45,10 @@ Hosts translate the fixed classification codes at their own boundary; this
 package does not implement Foundation's exception projection.
 
 Both captures drain concurrently and are independently bounded to 4 MiB.
+When `maxCaptureBytesTotal` is supplied, both drains also share that run's
+combined retained-byte budget. Bytes are reserved synchronously before copying;
+separate runs never share the budget. Omission leaves the per-stream defaults
+unchanged. There is no ordering or allocation guarantee between the two streams.
 Overflow starts owned cleanup and later bytes are discarded. UTF-8 is decoded
 after capture; replacement decoding is the default and `strictUtf8` rejects
 malformed bytes as `invalid-output`.
@@ -68,7 +74,8 @@ surface contains no recursive `ProcessRuntimeError[]`.
 Since 0.2.1, `ProcessRuntimeError.output: ProcessCapturedOutput | null` also
 preserves decoded stdout and stderr when both bounded captures have settled
 and both decode successfully. The strings retain the existing 4 MiB per-stream
-byte capture limits. A capture failure or overflow can leave a prefix; use
+byte capture limits and any smaller requested combined budget. A capture failure
+or overflow can leave a prefix; use
 the error code and late failure codes to determine completeness. `null` means
 the pair is unavailable (including early launch/cancellation, an unsettled
 capture, or a strict decoding failure), rather than two empty streams.

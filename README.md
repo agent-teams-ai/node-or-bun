@@ -61,6 +61,9 @@ The package keeps its 0.1.0 subpaths and adds none:
 
 - **Bounded memory:** stdout and stderr are independently retained up to 4 MiB.
   Overflow returns `output-limit`; bytes after the bound are discarded.
+  An optional `maxCaptureBytesTotal` integer from 1 through 4 MiB additionally
+  limits their combined retained bytes for that run. For example, `65536`
+  permits 64 KiB across both streams together; omission preserves the defaults.
 - **Cleanup before settlement:** a resolved result or rejection is produced only
   after direct-child cleanup and capture settlement have completed or produced
   an honest `cleanup` failure.

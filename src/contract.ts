@@ -16,6 +16,8 @@ export type Request = Launch & {
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
   readonly strictUtf8?: boolean;
+  /** Optional combined stdout/stderr retained-byte cap, from 1 through 4 MiB. */
+  readonly maxCaptureBytesTotal?: number;
 };
 
 export type CompletionCause = "exited" | "cancelled" | "timeout" | "failed";

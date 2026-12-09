@@ -103,7 +103,7 @@ Allowed implementation paths: `src/contract.ts`, `src/internal/input.ts`,
 `scripts/qualify-installed-consumer.ts`. Update README/process-contract and add
 the owning Changeset; the official engine owns version/changelog generation.
 Estimated handwritten production P: 40–70 LOC; shared tests/fixtures and installed
-qualification T: 130–220 LOC; documentation/release intent: 30–60 LOC. Expected
+qualification T: 130–220 LOC; documentation/release intent: 70–100 LOC. Expected
 effort: 1–2 engineer-days including focused review, excluding runner/release queues.
 Fitness confidence U=9/10, scoped reliability N=9/10, complexity C=3/10; these are
 planning judgments, with medium confidence in the LOC/time range.
