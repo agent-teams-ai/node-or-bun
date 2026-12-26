@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+### Patch Changes
+
+- e9ccff7: Release preparation now comes from the organization's shared action. This changes
+  the published manifest's development scripts only; the runtime API and behavior
+  are unchanged.
+
 ## 0.3.0
 
 ### Minor Changes
