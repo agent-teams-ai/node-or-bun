@@ -47,7 +47,7 @@
     "test:node": "node --test dist-tests/tests/conformance.node.test.js dist-tests/tests/native-lifecycle.node.test.js",
     "test:bun": "node scripts/run-bun-tests.ts",
     "test:node-under-bun": "node scripts/run-node-under-bun.ts",
-    "test:release": "node --test tests/release-policy.test.ts tests/release-candidate.test.ts",
+    "test:release": "node --test tests/release-candidate.test.ts tests/toolchain-policy.test.ts",
     "release:status": "node scripts/version-release.ts --status",
     "release:version": "node scripts/version-release.ts",
     "release:check-pr": "node scripts/check-release-pr.ts",
