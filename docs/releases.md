@@ -51,8 +51,8 @@ the exact clean accepted Git source, Node 26.11.1, Changesets 3.0.2 and npm
 11.20.0. They retain no release authority outside the invocation. The latter
 changes source files and leaves the checked result for owner review; it does
 not commit or push. `npm run test:release` runs the common installed-library
-conformance and real engine/Host rejection fixtures alongside the existing
-publisher policy tests.
+conformance and real engine/Host rejection fixtures alongside the toolchain
+policy tests.
 
 ## Exact-source publication and recovery
 

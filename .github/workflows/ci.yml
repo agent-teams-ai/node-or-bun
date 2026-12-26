@@ -59,7 +59,7 @@ jobs:
         run: npm run lint
       - name: Check formatting without writing
         run: npm run format:check
-      - name: Reject unsafe release inputs and incomplete CI evidence
+      - name: Reject unsafe release and toolchain inputs
         run: npm run test:release
       - name: Independently replay the current-base release PR
         if: github.event_name == 'pull_request' && github.head_ref == 'changeset-release/main'
@@ -97,7 +97,7 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build and pack exact release candidate
         run: npm run build && npm run pack
-      - name: Upload exact tarball and hash
+      - name: Upload exact tarball
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm-packages
